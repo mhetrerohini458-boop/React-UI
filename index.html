@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Knowledge Base Dashboard | Modern UI</title>
+  <!-- Tailwind CSS CDN + basic layer for custom animations (using Tailwind classes only, no extra CSS) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18.2.0/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.development.js"></script>
+  <!-- Babel Standalone for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    /* Additional micro-interactions and custom scrollbar (only for better UX, no layout overrides) */
+    body {
+      background: #F9FAFB;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    /* Custom scrollbar for modern feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #E5E7EB;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #4F46E5;
+      border-radius: 10px;
+    }
+    .dark ::-webkit-scrollbar-track {
+      background: #1F2937;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #6366F1;
+    }
+    /* smooth focus rings */
+    *:focus-visible {
+      outline: 2px solid #4F46E5;
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body class="antialiased font-sans transition-colors duration-300">
+
+<div id="root"></div>
+
+<script type="text/babel">
+  
+
+  const { useState, useEffect } = React;
+
+  // ---------- MOCK DATA  ----------
+  const INITIAL_ARTICLES = [
+    { id: 1, title: "Getting Started with React", description: "Learn the fundamentals of React hooks and components.", tag: "React", date: "2025-02-10" },
+    { id: 2, title: "Tailwind Best Practices", description: "Utility-first CSS workflow for rapid UI development.", tag: "CSS", date: "2025-02-05" },
+    { id: 3, title: "State Management Patterns", description: "Explore useReducer, Context, and Zustand.", tag: "Architecture", date: "2025-01-28" },
+    { id: 4, title: "Design Systems 101", description: "Building scalable, consistent design languages.", tag: "Design", date: "2025-02-12" },
+    { id: 5, title: "Performance Optimization", description: "Lazy loading, code splitting, and memoization.", tag: "Performance", date: "2025-02-01" },
+    { id: 6, title: "Accessibility in Modern Apps", description: "ARIA, keyboard navigation, and screen readers.", tag: "Accessibility", date: "2025-01-20" },
+  ];
+
+  // ---------- format date ----------
+  const formatDate = (dateStr) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  // ---------- LOADING SKELETON CARD ----------
+  const SkeletonCard = () => (
+    <div className="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-md border border-gray-100 dark:border-gray-700 animate-pulse">
+      <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-3"></div>
+      <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-full mb-2"></div>
+      <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-5/6 mb-4"></div>
+      <div className="flex justify-between items-center">
+        <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-16"></div>
+        <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-20"></div>
+      </div>
+    </div>
+  );
+
+  // ---------- CARD COMPONENT ----------
+  const Card = ({ title, description, tag, date }) => (
+    <div className="group bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-indigo-100/30 dark:hover:shadow-indigo-900/30 cursor-default">
+      <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100 mb-2 line-clamp-1">{title}</h3>
+      <p className="text-sm text-gray-600 dark:text-gray-300 mb-3 line-clamp-2">{description}</p>
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <span className="inline-flex text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
+          {tag}
+        </span>
+        <span className="text-xs text-gray-400 dark:text-gray-500">{formatDate(date)}</span>
+      </div>
+    </div>
+  );
+
+  // ---------- BUTTON COMPONENT (Reusable) ----------
+  const Button = ({ children, onClick, variant = 'primary', type = 'button', className = '' }) => {
+    const base = "px-4 py-2 rounded-xl font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50";
+    const variants = {
+      primary: "bg-indigo-600 hover:bg-indigo-700 text-white shadow-md hover:shadow-lg",
+      secondary: "bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:hover:bg-gray-600 dark:text-gray-100",
+      outline: "border border-gray-300 dark:border-gray-600 bg-transparent hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200"
+    };
+    return (
+      <button type={type} onClick={onClick} className={`${base} ${variants[variant]} ${className}`}>
+        {children}
+      </button>
+    );
+  };
+
+  // ---------- MODAL COMPONENT (Create New) ----------
+  const Modal = ({ isOpen, onClose, onSave }) => {
+    const [title, setTitle] = useState('');
+    const [description, setDescription] = useState('');
+    const [category, setCategory] = useState('React');
+    const [errors, setErrors] = useState({ title: false, description: false });
+
+    // reset form when modal opens (clean state)
+    useEffect(() => {
+      if (isOpen) {
+        setTitle('');
+        setDescription('');
+        setCategory('React');
+        setErrors({ title: false, description: false });
+      }
+    }, [isOpen]);
+
+    const handleSave = () => {
+      const newErrors = {
+        title: title.trim() === '',
+        description: description.trim() === ''
+      };
+      setErrors(newErrors);
+      if (!newErrors.title && !newErrors.description) {
+        // UI only: pass data up
+        onSave({ title: title.trim(), description: description.trim(), tag: category, date: new Date().toISOString().slice(0,10) });
+        onClose();
+      }
+    };
+
+    if (!isOpen) return null;
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 transition-all">
+        {/* backdrop blur + fade */}
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity" onClick={onClose}></div>
+        {/* modal container with scale & fade animation */}
+        <div className="relative bg-white dark:bg-gray-900 rounded-2xl max-w-lg w-full shadow-2xl transform transition-all duration-300 scale-100 opacity-100 animate-[fadeInScale_0.2s_ease-out] border border-gray-200 dark:border-gray-700">
+          <div className="p-6">
+            <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-5">Create New Article</h2>
+            <div className="space-y-5">
+              {/* Title Field */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title *</label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className={`w-full px-4 py-2 rounded-xl border ${errors.title ? 'border-red-500 ring-1 ring-red-500' : 'border-gray-300 dark:border-gray-600'} bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition`}
+                  placeholder="How to master React hooks"
+                />
+                {errors.title && <p className="text-red-500 text-xs mt-1">Title is required</p>}
+              </div>
+              {/* Description Field */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description *</label>
+                <textarea
+                  rows="3"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className={`w-full px-4 py-2 rounded-xl border ${errors.description ? 'border-red-500 ring-1 ring-red-500' : 'border-gray-300 dark:border-gray-600'} bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition`}
+                  placeholder="Write a short description..."
+                />
+                {errors.description && <p className="text-red-500 text-xs mt-1">Description is required</p>}
+              </div>
+              {/* Category Dropdown */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option>React</option>
+                  <option>CSS</option>
+                  <option>Architecture</option>
+                  <option>Design</option>
+                  <option>Performance</option>
+                  <option>Accessibility</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 mt-8">
+              <Button variant="secondary" onClick={onClose}>Cancel</Button>
+              <Button variant="primary" onClick={handleSave}>Save</Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  
+  const Header = ({ darkMode, toggleDarkMode }) => (
+    <header className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 sticky top-0 z-20">
+      <div className="flex items-center justify-between px-6 py-4 md:px-8">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-md"></div>
+          <h1 className="text-xl font-bold bg-gradient-to-r from-indigo-700 to-indigo-500 bg-clip-text text-transparent dark:from-indigo-400 dark:to-indigo-300">Knowledge Base</h1>
+        </div>
+        <div className="flex items-center gap-4">
+          {/* Dark mode toggle button */}
+          <button
+            onClick={toggleDarkMode}
+            className="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-all"
+            aria-label="Toggle dark mode"
+          >
+            {darkMode ? (
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+            ) : (
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+              </svg>
+            )}
+          </button>
+          {/* User Avatar */}
+          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-400 to-indigo-600 flex items-center justify-center text-white font-semibold shadow-sm">
+            RM
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+
+
+  const Sidebar = () => {
+    const menuItems = ["Dashboard", "Articles", "Categories", "Settings"];
+    return (
+      <aside className="hidden md:block w-64 bg-white/60 dark:bg-gray-900/40 backdrop-blur-sm border-r border-gray-200 dark:border-gray-800 p-6 h-[calc(100vh-72px)] sticky top-[72px]">
+        <nav className="space-y-1.5">
+          {menuItems.map((item) => (
+            <div key={item} className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 font-medium hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-600 dark:hover:text-indigo-400 transition cursor-default">
+              <span className="text-lg">{
+                item === "Dashboard" ? "📊" : item === "Articles" ? "📄" : item === "Categories" ? "🏷️" : "⚙️"
+              }</span>
+              <span>{item}</span>
+            </div>
+          ))}
+        </nav>
+      </aside>
+    );
+  };
+
+
+  const App = () => {
+    const [articles, setArticles] = useState(INITIAL_ARTICLES);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [darkMode, setDarkMode] = useState(() => {
+      if (typeof window !== 'undefined') {
+        return localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      }
+      return false;
+    });
+
+    
+    useEffect(() => {
+      const timer = setTimeout(() => setLoading(false), 800);
+      return () => clearTimeout(timer);
+    }, []);
+
+    useEffect(() => {
+      if (darkMode) {
+        document.documentElement.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
+      }
+    }, [darkMode]);
+
+    const toggleDarkMode = () => setDarkMode(prev => !prev);
+
+    const handleSaveArticle = (newArticle) => {
+      const newId = Math.max(0, ...articles.map(a => a.id)) + 1;
+      const articleWithId = { ...newArticle, id: newId };
+      setArticles(prev => [articleWithId, ...prev]);
+    };
+
+    
+    const filteredArticles = articles.filter(article =>
+      article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      article.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      article.tag.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors duration-300">
+        <Header darkMode={darkMode} toggleDarkMode={toggleDarkMode} />
+        <div className="flex">
+          <Sidebar />
+          <main className="flex-1 p-5 md:p-8 overflow-x-auto">
+            {/* Page Title & Action Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+              <h2 className="text-3xl font-extrabold text-gray-800 dark:text-white tracking-tight">All Articles</h2>
+              <div className="flex flex-wrap gap-3 items-center">
+                {/* Search Input */}
+                <div className="relative">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  <input
+                    type="text"
+                    placeholder="Search articles..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 w-64 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                  />
+                </div>
+                <Button variant="primary" onClick={() => setIsModalOpen(true)} className="shadow-md flex items-center gap-1">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
+                  Create New
+                </Button>
+              </div>
+            </div>
+
+            {/* Cards Grid with Responsive Layout + Loading Skeletons */}
+            {loading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[...Array(6)].map((_, idx) => <SkeletonCard key={idx} />)}
+              </div>
+            ) : (
+              <>
+                {filteredArticles.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-20 bg-white/40 dark:bg-gray-800/20 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700">
+                    <p className="text-gray-500 dark:text-gray-400 text-lg">No articles match your search ✨</p>
+                    <Button variant="outline" onClick={() => setSearchQuery('')} className="mt-4">Clear Search</Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {filteredArticles.map(article => (
+                      <Card key={article.id} title={article.title} description={article.description} tag={article.tag} date={article.date} />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </main>
+        </div>
+
+        {/* Modal Popup */}
+        <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSave={handleSaveArticle} />
+      </div>
+    );
+  };
+
+  // render root
+  ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
